@@ -21,7 +21,7 @@ the contract is specified in `docs/web-api.md`.
 # Build all projects
 dotnet build
 
-# Run tests (244 tests, xUnit)
+# Run tests (365 tests, xUnit)
 dotnet test
 
 # Public test ROMs (blargg / mooneye) — ROMs live outside the repo in ../gb-test-roms (see its MANIFEST.md)
@@ -71,7 +71,7 @@ libGL, X11 libs, openal) exported via `LD_LIBRARY_PATH`.
 ### Emulator Core (gbfs.Lib)
 
 Files ordered by compilation in `.fsproj`:
-1. `Memory.fs` - Memory bus, MBC1 bank switching
+1. `Memory.fs` - Memory bus, MBC1/2/3/5 bank switching, battery RAM, RTC
 2. `Ppu.fs` - Pixel Processing Unit (BG/Window/Sprite, 4 modes)
 3. `Apu.fs` - Audio Processing Unit (4 channels, 44100Hz sampling)
 4. `Joypad.fs` - Joypad input (8 buttons, interrupt)
@@ -80,7 +80,9 @@ Files ordered by compilation in `.fsproj`:
 7. `CBPrefix.fs` - CB-prefixed instructions (all 256)
 8. `Decoder.fs` - Opcode decode loop, CpuState, interrupt handling
 9. `CpuCore.fs` / `WireLevelCpu.fs` - Swappable CPU implementations (Native / WireLevel stub)
-10. `Emulator.fs` - High-level API (create/loadRom/runFrame/pressButton/getScreen...)
+10. `Png.fs` - Dependency-free minimal PNG encoder (grayscale, stored deflate)
+11. `Emulator.fs` - High-level API (create/loadRom/runFrame/pressButton/getScreen...)
+12. `State.fs` - Save/restore emulator state as JSON (ROM bytes are not stored; restore onto a state with the same ROM loaded)
 
 Key types:
 - `Reg8` / `Reg16` - Register enums
@@ -101,11 +103,13 @@ Single-file Avalonia app (`Program.fs`):
 ### MCP Server (gbfs.McpServer)
 
 AI-driven game play via Model Context Protocol:
-- `Tools.fs` - 7 tools: load_rom, reset, run_frames, press_buttons, get_screen, get_state, read_memory
+- `Tools.fs` - 12 tools: load_rom, run_frames, press_buttons, press_sequence, get_screen,
+  screenshot_png, get_state, read_memory, save_state, load_state, save_ram, reset
+  (`load_rom` picks CGB / DMG from header 0x0143 bit7; the Desktop UI always runs DMG)
 - `FrameRelay.postFrame` - POSTs the framebuffer to gbfs.Server `/api/mcp/frame` (best-effort)
 - `Program.fs` - stdio transport entry point
 - Uses ModelContextProtocol NuGet package (official C# SDK)
-- Config: `.mcp.json` in project root
+- Config: `.mcp.json` in project root (its `cwd` is a machine-specific absolute path — adjust per host)
 
 ### MCP frame relay (gbfs.Server)
 
