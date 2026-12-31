@@ -117,6 +117,38 @@ module Emulator =
             setSaveRam (System.IO.File.ReadAllBytes path) state
         else state
 
+    // ============================================================
+    // State copy (分岐用)
+    // ============================================================
+
+    /// 状態を深くコピーする。同じ状態から別々の入力を試すときは必ずこれを通す。
+    /// EmulatorState はレコードなので `{ s with ... }` は浅いコピーになり、
+    /// RAM / VRAM / フレームバッファなどの配列は共有されたままになる。
+    /// 共有したまま片方を runFrames すると、もう片方の中身も書き換わる (Issue #37)。
+    let copy (state: EmulatorState) =
+        let mem = state.Cpu.Mem
+        let mem =
+            { mem with
+                Rom = Array.copy mem.Rom
+                Vram = Array.copy mem.Vram
+                ExtRam = Array.copy mem.ExtRam
+                Wram = Array.copy mem.Wram
+                Oam = Array.copy mem.Oam
+                Io = Array.copy mem.Io
+                BgPalette = Array.copy mem.BgPalette
+                ObjPalette = Array.copy mem.ObjPalette
+                Hram = Array.copy mem.Hram }
+        let ppu = state.Cpu.Ppu
+        let ppu =
+            { ppu with
+                FrameBuffer = Array.copy ppu.FrameBuffer
+                RgbFrameBuffer = Array.copy ppu.RgbFrameBuffer
+                BgColorIndex = Array.copy ppu.BgColorIndex
+                BgTilePriority = Array.copy ppu.BgTilePriority }
+        let apu = state.Cpu.Apu
+        let apu = { apu with SampleBuffer = Array.copy apu.SampleBuffer }
+        { state with Cpu = { state.Cpu with Mem = mem; Ppu = ppu; Apu = apu } }
+
     /// バッテリー付きカートの外部 RAM を .sav に書き出す。書き出したら true。
     let saveRam (romPath: string) (state: EmulatorState) =
         if hasBattery state then

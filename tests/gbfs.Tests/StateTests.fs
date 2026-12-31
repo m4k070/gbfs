@@ -50,3 +50,28 @@ let ``復元した状態は ROM を引き継ぐ`` () =
     let s1 = Emulator.runFrames 60 (boot ())
     let s2 = State.deserialize (State.serialize s1) s1
     Assert.Equal(tinyRom.Length, s2.Cpu.Mem.Rom.Length)
+
+[<Fact>]
+let ``copy した分岐は互いに影響しない (Issue #37)`` () =
+    let s0 = Emulator.runFrames 600 (boot ())
+    let before = State.serialize s0
+    // 同じ状態から 2 本に分岐する
+    let a = Emulator.copy s0
+    let b = Emulator.copy s0
+    // 片方を走らせても、分岐元と相方は変わらない
+    let a' = Emulator.runFrames 300 (Emulator.pressButton "a" a)
+    Assert.Equal(before, State.serialize s0)
+    Assert.Equal(before, State.serialize b)
+    Assert.NotEqual<string>(before, State.serialize a')
+    // 同じ操作をした相方は一致する (分岐しても決定論は保たれる)
+    let b' = Emulator.runFrames 300 (Emulator.pressButton "a" b)
+    Assert.Equal(State.serialize a', State.serialize b')
+
+[<Fact>]
+let ``copy せずに分岐すると相手の状態が書き換わる (バグの再現)`` () =
+    let s0 = Emulator.runFrames 600 (boot ())
+    let before = State.serialize s0
+    let a = Emulator.pressButton "a" s0
+    let _ = Emulator.runFrames 300 a
+    // 配列を共有したままなので、分岐元のシリアライズ結果が変わってしまう
+    Assert.NotEqual<string>(before, State.serialize s0)
